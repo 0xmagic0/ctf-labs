@@ -1,0 +1,63 @@
+services:
+  # Box 1: CraftCMS - Public-facing web server
+  craftcms:
+    build: ./craftcms
+    container_name: supplyline-web
+    hostname: supplyline-web
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "80:80"
+    environment:
+      - JENKINS_URL=http://172.21.0.4:8080
+      - JENKINS_USER=deployer
+      - JENKINS_PASS=BuildAndShip2025!
+      - DEPLOY_ENV=production
+      - APP_NAME=SupplyLine-Web
+    networks:
+      public:
+        ipv4_address: 172.20.0.2
+      internal:
+        ipv4_address: 172.21.0.2
+
+  # CraftCMS database
+  db:
+    image: mysql:8.4
+    container_name: supplyline-db
+    hostname: supplyline-db
+    environment:
+      - MYSQL_ROOT_PASSWORD=root
+      - MYSQL_DATABASE=craftcms
+    networks:
+      public:
+        ipv4_address: 172.20.0.3
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Box 2: Jenkins - Internal CI/CD server
+  jenkins:
+    build: ./jenkins
+    container_name: supplyline-ci
+    hostname: supplyline-ci
+    networks:
+      internal:
+        ipv4_address: 172.21.0.4
+
+networks:
+  # Public network - attacker can reach craftcms
+  public:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/24
+  # Internal network - only craftcms and jenkins
+  internal:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.21.0.0/24
